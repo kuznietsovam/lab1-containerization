@@ -1,0 +1,36 @@
+
+==> LEVEL 1 - run the Flask REST API locally on the host (SQLite file in .run/data)
+$ ctl health
+{
+  "status": "ok",
+  "db": "sqlite",
+  "version": "dev"
+}
+$ ctl add local-demo http://127.0.0.1:18089/healthz 2
+{
+  "id": 1,
+  "name": "local-demo",
+  "url": "http://127.0.0.1:18089/healthz",
+  "interval_sec": 2,
+  "created_at": 1797116799
+}
+$ ctl summary
+[
+  {
+    "id": 1,
+    "name": "local-demo",
+    "url": "http://127.0.0.1:18089/healthz",
+    "interval_sec": 2,
+    "created_at": 1797116799,
+    "last_ok": true,
+    "last_status": 200,
+    "last_latency_ms": 3,
+    "last_ts": 1797116802,
+    "checks": 2,
+    "uptime_pct": 100.0
+  }
+]
+$ curl -sS http://127.0.0.1:18089/api/targets/1/checks?limit=2
+[{"id":2,"target_id":1,"ts":1797116802,"ok":true,"status_code":200,"latency_ms":3,"error":""},{"id":1,"target_id":1,"ts":1797116800,"ok":true,"status_code":200,"latency_ms":4,"error":""}]
+
+[ OK ] level 1: API works on the host

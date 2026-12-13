@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>uptimewatch · Lab 1</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root{--bg:#0b1120;--card:#162033;--fg:#e2e8f0;--muted:#94a3b8;--acc:#22d3ee;--ok:#4ade80;--bad:#f87171}
+  *{box-sizing:border-box} body{margin:0;font:15px/1.5 system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--fg)}
+  main{max-width:960px;margin:0 auto;padding:26px 18px}
+  h1{margin:0;font-size:26px} .sub{color:var(--muted);margin:2px 0 18px}
+  .card{background:var(--card);border-radius:12px;padding:16px;margin-bottom:16px;box-shadow:0 1px 3px #0006}
+  table{width:100%;border-collapse:collapse} th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em;text-align:left;padding:6px 8px}
+  td{padding:9px 8px;border-top:1px solid #243049;vertical-align:middle} td.url{color:var(--muted);word-break:break-all;font-size:13px}
+  .pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:700}
+  .up{background:#14532d;color:var(--ok)} .down{background:#7f1d1d;color:var(--bad)} .unk{background:#334155;color:var(--muted)}
+  form{display:grid;grid-template-columns:1fr 2fr 90px auto;gap:8px} input{padding:9px 11px;border-radius:8px;border:1px solid #334155;background:#0b1220;color:var(--fg);font-size:14px}
+  button{padding:9px 14px;border:0;border-radius:8px;background:var(--acc);color:#04202e;font-weight:700;cursor:pointer}
+  button.x{background:transparent;color:var(--muted);border:1px solid #334155;padding:4px 10px}
+  .meta{display:flex;gap:18px;color:var(--muted);font-size:13px;margin-top:6px} .bar{height:6px;background:#334155;border-radius:3px;overflow:hidden;min-width:70px} .bar i{display:block;height:100%;background:var(--ok)}
+</style>
+</head>
+<body><main>
+  <h1>uptimewatch</h1>
+  <div class="sub">Моніторинг доступності HTTP-ресурсів · REST API на Python + Flask · дані в SQL-базі (volume)</div>
+  <div class="card">
+    <form id="f"><input id="n" placeholder="Назва (напр. host-demo)" required maxlength="100">
+    <input id="u" placeholder="https://example.com/health" required><input id="i" type="number" min="2" value="10" title="інтервал, c"><button>Додати ціль</button></form>
+    <div class="meta"><span id="health">…</span><span id="count"></span></div>
+  </div>
+  <div class="card"><table><thead><tr><th>Ціль</th><th>URL</th><th>Стан</th><th>HTTP</th><th>Затримка</th><th>Uptime (20)</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function load(){
+  try{
+    const h = await (await fetch('/healthz')).json();
+    $('health').textContent = 'API: ' + h.status + ' · БД: ' + h.db + ' · версія ' + (h.version||'');
+    const s = await (await fetch('/api/summary')).json();
+    $('count').textContent = 'цілей: ' + s.length;
+    $('rows').innerHTML = s.map(t => {
+      const st = t.last_ok === null ? '<span class="pill unk">очікує</span>' : t.last_ok ? '<span class="pill up">UP</span>' : '<span class="pill down">DOWN</span>';
+      return `<tr><td><b>${esc(t.name)}</b><div class="meta">#${t.id} · кожні ${t.interval_sec} c</div></td><td class="url">${esc(t.url)}</td><td>${st}</td>
+      <td>${t.last_status||'—'}</td><td>${t.checks? t.last_latency_ms+' мс':'—'}</td>
+      <td><div class="bar"><i style="width:${t.uptime_pct}%"></i></div>${t.uptime_pct.toFixed(0)}%</td><td><button class="x" onclick="del(${t.id})">✕</button></td></tr>`;}).join('');
+  }catch(e){ $('health').textContent = 'API недоступний'; }
+}
+async function del(id){ await fetch('/api/targets/'+id,{method:'DELETE'}); load(); }
+$('f').addEventListener('submit', async e => { e.preventDefault();
+  const r = await fetch('/api/targets',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('n').value,url:$('u').value,interval_sec:+$('i').value})});
+  if(!r.ok){ alert((await r.json()).error); return; } $('n').value=''; $('u').value=''; load(); });
+load(); setInterval(load, 3000);
+</script></body></html>

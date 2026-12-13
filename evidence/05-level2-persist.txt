@@ -1,0 +1,59 @@
+
+==> LEVEL 2b - data must survive removal and re-creation of the container
+--- write data through the API from the HOST (uptimectl -> container)
+$ ctl add persist-probe http://127.0.0.1:8080/healthz 5
+{
+  "id": 1,
+  "name": "persist-probe",
+  "url": "http://127.0.0.1:8080/healthz",
+  "interval_sec": 5,
+  "created_at": 1797116823
+}
+$ ctl list
+[
+  {
+    "id": 1,
+    "name": "persist-probe",
+    "url": "http://127.0.0.1:8080/healthz",
+    "interval_sec": 5,
+    "created_at": 1797116823
+  }
+]
+--- destroy the container completely
+$ docker rm -fv uw-solo
+uw-solo
+$ docker ps -a --filter name=uw-solo --format {{.Names}}
+--- create a NEW container on the same volume
+$ ctl list
+[
+  {
+    "id": 1,
+    "name": "persist-probe",
+    "url": "http://127.0.0.1:8080/healthz",
+    "interval_sec": 5,
+    "created_at": 1797116823
+  }
+]
+[ OK ] target 'persist-probe' survived container re-creation (volume uw_data)
+--- CONTROL EXPERIMENT: same thing WITHOUT a volume (the image declares VOLUME, so use an anonymous one that we delete)
+$ ctl add no-volume-probe http://127.0.0.1:8080/healthz 5
+{
+  "id": 1,
+  "name": "no-volume-probe",
+  "url": "http://127.0.0.1:8080/healthz",
+  "interval_sec": 5,
+  "created_at": 1797116835
+}
+$ docker rm -fv uw-solo
+uw-solo
+$ ctl list
+[]
+[ OK ] without a (named) volume the data is gone - the volume is what makes it persistent
+--- inspect the volume on the host side
+$ docker volume inspect uw_data --format {{.Name}}  driver={{.Driver}}  mountpoint={{.Mountpoint}}
+uw_data  driver=local  mountpoint=/var/lib/docker/volumes/uw_data/_data
+$ docker run --rm -v uw_data:/d alpine:3.21 ls -la /d
+total 32
+drwxr-xr-x    2 10001    10001         4096 Dec 12 23:07 .
+drwxr-xr-x    1 root     root          4096 Dec 12 23:07 ..
+-rw-r--r--    1 10001    10001        24576 Dec 12 23:07 uptime.db

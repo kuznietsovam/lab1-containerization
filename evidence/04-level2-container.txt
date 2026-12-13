@@ -1,0 +1,12 @@
+
+==> LEVEL 2a - run the container (named volumes uw_data, uw_logs)
+$ docker ps --filter name=uw-solo --format table {{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}
+NAMES     IMAGE               STATUS                           PORTS
+uw-solo   uptimewatch:local   Up 1 second (health: starting)   0.0.0.0:18090->8080/tcp, [::]:18090->8080/tcp
+$ ctl health
+{
+  "status": "ok",
+  "db": "sqlite",
+  "version": "1.0.0"
+}
+[ OK ] container is up and healthy

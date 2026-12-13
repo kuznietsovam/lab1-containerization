@@ -1,0 +1,84 @@
+# uptimewatch stack: Flask API + MariaDB + phpMyAdmin + log-shipper sidecar
+name: uptimewatch
+
+services:
+  db:
+    image: mariadb:11
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: uptimewatch
+      MARIADB_USER: uptime
+      MARIADB_PASSWORD_FILE: /run/secrets/db_password
+      MARIADB_ROOT_PASSWORD_FILE: /run/secrets/db_root_password
+    secrets: [db_password, db_root_password]
+    volumes:
+      - dbdata:/var/lib/mysql            # database files survive `docker compose down`
+    networks: [data]                     # internal network: not reachable from the host
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  api:
+    build:
+      context: .
+      args:
+        VERSION: compose
+    image: uptimewatch:local
+    restart: unless-stopped
+    environment:
+      DB_DRIVER: mysql
+      DB_HOST: db
+      DB_NAME: uptimewatch
+      DB_USER: uptime
+      DB_PASSWORD_FILE: /run/secrets/db_password
+      LOG_FILE: /var/log/uptime/uptimewatch.log
+    secrets: [db_password]
+    volumes:
+      - applogs:/var/log/uptime          # shared with the sidecar
+    ports:
+      - "18091:8080"
+    networks: [edge, data]
+    depends_on:
+      db: {condition: service_healthy}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # lets the API probe services running on the host
+
+  logshipper:                            # sidecar: copies the app log from the shared volume to a host directory
+    image: alpine:3.21
+    restart: unless-stopped
+    command: ["sh", "-c", "mkdir -p /out && tail -n +1 -F /in/uptimewatch.log >> /out/uptimewatch-shipped.log"]
+    volumes:
+      - applogs:/in:ro
+      - ./host-logs:/out                 # bind mount = directory on the host
+    networks: [data]
+    depends_on: [api]
+
+  phpmyadmin:
+    image: phpmyadmin:5-apache
+    restart: unless-stopped
+    environment:
+      PMA_HOST: db
+      PMA_ABSOLUTE_URI: http://localhost:18092/
+    ports:
+      - "18092:80"
+    networks: [edge, data]
+    depends_on:
+      db: {condition: service_healthy}
+
+networks:
+  edge: {}                               # published ports (host <-> containers)
+  data:
+    internal: true                       # no route to the outside world; only api/db/pma/shipper talk here
+
+volumes:
+  dbdata: {}
+  applogs: {}
+
+secrets:
+  db_password:
+    file: ./secrets/db_password.txt
+  db_root_password:
+    file: ./secrets/db_root_password.txt

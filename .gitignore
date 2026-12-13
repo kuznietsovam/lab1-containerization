@@ -1,0 +1,32 @@
+.run/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+host-logs/
+secrets/
+report/*.pdf
+report/*.docx
+
+# macOS
+.DS_Store
+.AppleDouble
+
+# Environment variables and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python tools
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Local databases and logs
+*.db
+*.sqlite
+*.sqlite3
+*.log

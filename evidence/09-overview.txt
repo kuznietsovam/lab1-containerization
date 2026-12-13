@@ -1,0 +1,28 @@
+$ docker compose ps
+NAME                       IMAGE                 COMMAND                  SERVICE      CREATED          STATUS                    PORTS
+uptimewatch-api-1          uptimewatch:local     "gunicorn --bind 0.0…"   api          13 seconds ago   Up 6 seconds (healthy)    0.0.0.0:18091->8080/tcp, [::]:18091->8080/tcp
+uptimewatch-db-1           mariadb:11            "docker-entrypoint.s…"   db           13 seconds ago   Up 12 seconds (healthy)   3306/tcp
+uptimewatch-logshipper-1   alpine:3.21           "sh -c 'mkdir -p /ou…"   logshipper   13 seconds ago   Up 6 seconds              
+uptimewatch-phpmyadmin-1   phpmyadmin:5-apache   "/docker-entrypoint.…"   phpmyadmin   13 seconds ago   Up 6 seconds              0.0.0.0:18092->80/tcp, [::]:18092->80/tcp
+
+$ docker images (lab)
+IMAGE               ID             DISK USAGE   CONTENT SIZE   EXTRA
+uptimewatch:local   0e2b9c7fbe7d        140MB             0B   U    
+IMAGE        ID             DISK USAGE   CONTENT SIZE   EXTRA
+mariadb:11   d7d3f42ec59a        337MB             0B   U    
+IMAGE                 ID             DISK USAGE   CONTENT SIZE   EXTRA
+phpmyadmin:5-apache   d26c1669a8fc        575MB             0B   U    
+
+$ docker volume ls
+DRIVER    VOLUME NAME
+local     uptimewatch_applogs
+local     uptimewatch_dbdata
+local     uw_data
+local     uw_logs
+
+$ docker stats --no-stream
+NAME                            CPU %     MEM USAGE / LIMIT
+uptimewatch-logshipper-1        0.01%     392KiB / 15.17GiB
+uptimewatch-api-1               0.12%     45.12MiB / 15.17GiB
+uptimewatch-phpmyadmin-1        0.00%     30.12MiB / 15.17GiB
+uptimewatch-db-1                3.61%     91.3MiB / 15.17GiB

@@ -1,0 +1,11 @@
+.git
+.run
+.venv
+__pycache__
+*.pyc
+host-logs
+secrets
+evidence
+report
+scripts
+*.md

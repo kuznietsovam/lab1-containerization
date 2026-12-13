@@ -1,0 +1,137 @@
+
+==> LEVEL 3 - docker compose up (api + MariaDB + phpMyAdmin + log-shipper)
+$ docker compose config --quiet
+$ docker compose up -d --build --wait
+ Image uptimewatch:local Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 603B 0.0s done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 1.82kB done
+#2 DONE 0.0s
+
+#3 resolve image config for docker-image://docker.io/docker/dockerfile:1
+#3 DONE 0.5s
+
+#4 docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#4 CACHED
+
+#5 [internal] load metadata for docker.io/library/python:3.12-slim
+#5 DONE 0.0s
+
+#6 [internal] load .dockerignore
+#6 transferring context: 121B done
+#6 DONE 0.0s
+
+#7 [build  1/10] FROM docker.io/library/python:3.12-slim
+#7 DONE 0.0s
+
+#8 [internal] load build context
+#8 transferring context: 2.05kB done
+#8 DONE 0.0s
+
+#9 [build  5/10] RUN pip install -r requirements-dev.txt
+#9 CACHED
+
+#10 [stage-1 4/6] WORKDIR /app
+#10 CACHED
+
+#11 [build  9/10] RUN python -m pytest -q
+#11 CACHED
+
+#12 [build  6/10] COPY uptimewatch ./uptimewatch
+#12 CACHED
+
+#13 [stage-1 3/6] COPY --from=build /opt/runtime /opt/runtime
+#13 CACHED
+
+#14 [build  2/10] WORKDIR /src
+#14 CACHED
+
+#15 [stage-1 5/6] COPY --chown=app:app uptimewatch ./uptimewatch
+#15 CACHED
+
+#16 [build  3/10] RUN python -m venv /opt/venv
+#16 CACHED
+
+#17 [build  8/10] COPY uptimectl.py pytest.ini ./
+#17 CACHED
+
+#18 [build  7/10] COPY tests ./tests
+#18 CACHED
+
+#19 [stage-1 2/6] RUN useradd --uid 10001 --create-home --shell /usr/sbin/nologin app  && mkdir -p /data /var/log/uptime /app  && chown -R app:app /data /var/log/uptime
+#19 CACHED
+
+#20 [build 10/10] RUN python -m venv /opt/runtime && /opt/runtime/bin/pip install -r requirements.txt
+#20 CACHED
+
+#21 [build  4/10] COPY requirements.txt requirements-dev.txt ./
+#21 CACHED
+
+#22 [stage-1 6/6] COPY --chown=app:app uptimectl.py ./
+#22 CACHED
+
+#23 exporting to image
+#23 exporting layers done
+#23 writing image sha256:0e2b9c7fbe7d16040a1365caf2f460f2a8dfc8f7a34475b9f556736b887df793 done
+#23 naming to docker.io/library/uptimewatch:local done
+#23 DONE 0.0s
+
+#24 resolving provenance for metadata file
+#24 DONE 0.0s
+ Image uptimewatch:local Built 
+ Network uptimewatch_data Creating 
+ Volume uptimewatch_dbdata Creating 
+ Volume uptimewatch_dbdata Creating 
+ Volume uptimewatch_applogs Creating 
+ Volume uptimewatch_applogs Creating 
+ Network uptimewatch_edge Creating 
+ Network uptimewatch_data Creating 
+ Network uptimewatch_edge Creating 
+ Volume uptimewatch_applogs Created 
+ Volume uptimewatch_applogs Created 
+ Volume uptimewatch_dbdata Created 
+ Volume uptimewatch_dbdata Created 
+ Network uptimewatch_data Created 
+ Network uptimewatch_data Created 
+ Container uptimewatch-db-1 Creating 
+ Network uptimewatch_edge Created 
+ Network uptimewatch_edge Created 
+ Container uptimewatch-db-1 Created 
+ Container uptimewatch-phpmyadmin-1 Creating 
+ Container uptimewatch-api-1 Creating 
+ Container uptimewatch-phpmyadmin-1 Created 
+ Container uptimewatch-api-1 Created 
+ Container uptimewatch-logshipper-1 Creating 
+ Container uptimewatch-logshipper-1 Created 
+ Container uptimewatch-db-1 Starting 
+ Container uptimewatch-db-1 Started 
+ Container uptimewatch-db-1 Waiting 
+ Container uptimewatch-db-1 Waiting 
+ Container uptimewatch-db-1 Healthy 
+ Container uptimewatch-db-1 Healthy 
+ Container uptimewatch-api-1 Starting 
+ Container uptimewatch-phpmyadmin-1 Starting 
+ Container uptimewatch-api-1 Started 
+ Container uptimewatch-logshipper-1 Starting 
+ Container uptimewatch-phpmyadmin-1 Started 
+ Container uptimewatch-logshipper-1 Started 
+ Container uptimewatch-logshipper-1 Waiting 
+ Container uptimewatch-phpmyadmin-1 Waiting 
+ Container uptimewatch-db-1 Waiting 
+ Container uptimewatch-api-1 Waiting 
+ Container uptimewatch-logshipper-1 Healthy 
+ Container uptimewatch-phpmyadmin-1 Healthy 
+ Container uptimewatch-db-1 Healthy 
+ Container uptimewatch-api-1 Healthy 
+$ docker compose ps
+NAME                       IMAGE                 COMMAND                  SERVICE      CREATED          STATUS                    PORTS
+uptimewatch-api-1          uptimewatch:local     "gunicorn --bind 0.0…"   api          16 seconds ago   Up 6 seconds (healthy)    0.0.0.0:18091->8080/tcp, [::]:18091->8080/tcp
+uptimewatch-db-1           mariadb:11            "docker-entrypoint.s…"   db           16 seconds ago   Up 16 seconds (healthy)   3306/tcp
+uptimewatch-logshipper-1   alpine:3.21           "sh -c 'mkdir -p /ou…"   logshipper   16 seconds ago   Up 5 seconds              
+uptimewatch-phpmyadmin-1   phpmyadmin:5-apache   "/docker-entrypoint.…"   phpmyadmin   16 seconds ago   Up 5 seconds              0.0.0.0:18092->80/tcp, [::]:18092->80/tcp
+{"status":"ok","db":"mysql","version":"compose"}
+
+[ OK ] stack is up: API http://127.0.0.1:18091 , phpMyAdmin http://127.0.0.1:18092

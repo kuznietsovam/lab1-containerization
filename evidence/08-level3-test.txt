@@ -1,0 +1,134 @@
+
+==> LEVEL 3 - verification of the multi-container deployment
+--- 1. API talks to MariaDB over the 'data' network (healthz reports db)
+$ curl -sS http://127.0.0.1:18091/healthz
+{"status":"ok","db":"mysql","version":"compose"}
+
+--- 2. networks and membership
+$ docker network ls --filter name=uptimewatch --format table {{.Name}}\t{{.Driver}}\t{{.Internal}}
+NAME               DRIVER    INTERNAL
+uptimewatch_data   bridge    true
+uptimewatch_edge   bridge    false
+api         -> uptimewatch_data uptimewatch_edge 
+db          -> uptimewatch_data 
+phpmyadmin  -> uptimewatch_data uptimewatch_edge 
+logshipper  -> uptimewatch_data 
+--- 3. the database port is NOT published on the host
+$ docker compose port db 3306
+:0
+--- 4. write data through the API, read it directly from MariaDB
+    (inside the api container 127.0.0.1:8080 is the API itself; 'phpmyadmin' is resolved by the compose DNS on the edge network)
+$ ctl add compose-probe http://127.0.0.1:8080/healthz 2
+{
+  "id": 1,
+  "name": "compose-probe",
+  "url": "http://127.0.0.1:8080/healthz",
+  "interval_sec": 2,
+  "created_at": 1797116880
+}
+$ ctl add phpmyadmin-via-dns http://phpmyadmin/ 3
+{
+  "id": 2,
+  "name": "phpmyadmin-via-dns",
+  "url": "http://phpmyadmin/",
+  "interval_sec": 3,
+  "created_at": 1797116880
+}
+$ docker compose exec -T db sh -c mariadb -uuptime -p"$(cat /run/secrets/db_password)" uptimewatch -e "SELECT id,name,url,interval_sec FROM targets; SELECT COUNT(*) AS checks FROM checks;"
+id	name	url	interval_sec
+1	compose-probe	http://127.0.0.1:8080/healthz	2
+2	phpmyadmin-via-dns	http://phpmyadmin/	3
+checks
+4
+--- 5. phpMyAdmin answers
+phpMyAdmin HTTP 200
+--- 6. log sidecar: application log shipped to the host directory ./host-logs
+$ ls -la host-logs
+total 8
+drwxr-xr-x 1 student 197121    0 Dec 13 01:07 .
+drwxr-xr-x 1 student 197121    0 Dec 13 01:07 ..
+-rw-r--r-- 1 student 197121 1348 Dec 13 01:08 uptimewatch-shipped.log
+$ tail -n 3 host-logs/uptimewatch-shipped.log
+{"time": "2026-12-12T23:08:04Z", "level": "INFO", "msg": "check", "target": "compose-probe", "url": "http://127.0.0.1:8080/healthz", "ok": true, "status": 200, "latency_ms": 2, "error": ""}
+{"time": "2026-12-12T23:08:05Z", "level": "INFO", "msg": "check", "target": "phpmyadmin-via-dns", "url": "http://phpmyadmin/", "ok": true, "status": 200, "latency_ms": 13, "error": ""}
+{"time": "2026-12-12T23:08:07Z", "level": "INFO", "msg": "check", "target": "compose-probe", "url": "http://127.0.0.1:8080/healthz", "ok": true, "status": 200, "latency_ms": 2, "error": ""}
+--- 7. PERSISTENCE: docker compose down (volumes kept) -> up -> data is still there
+$ docker compose down
+ Container uptimewatch-phpmyadmin-1 Stopping 
+ Container uptimewatch-logshipper-1 Stopping 
+ Container uptimewatch-phpmyadmin-1 Stopped 
+ Container uptimewatch-phpmyadmin-1 Removing 
+ Container uptimewatch-phpmyadmin-1 Removed 
+ Container uptimewatch-logshipper-1 Stopped 
+ Container uptimewatch-logshipper-1 Removing 
+ Container uptimewatch-logshipper-1 Removed 
+ Container uptimewatch-api-1 Stopping 
+ Container uptimewatch-api-1 Stopped 
+ Container uptimewatch-api-1 Removing 
+ Container uptimewatch-api-1 Removed 
+ Container uptimewatch-db-1 Stopping 
+ Container uptimewatch-db-1 Stopped 
+ Container uptimewatch-db-1 Removing 
+ Container uptimewatch-db-1 Removed 
+ Network uptimewatch_data Removing 
+ Network uptimewatch_edge Removing 
+ Network uptimewatch_data Removed 
+ Network uptimewatch_edge Removed 
+$ docker volume ls --filter name=uptimewatch --format {{.Name}}
+uptimewatch_applogs
+uptimewatch_dbdata
+$ docker compose up -d --wait
+ Network uptimewatch_data Creating 
+ Network uptimewatch_data Creating 
+ Network uptimewatch_edge Creating 
+ Network uptimewatch_edge Creating 
+ Network uptimewatch_edge Created 
+ Network uptimewatch_edge Created 
+ Network uptimewatch_data Created 
+ Network uptimewatch_data Created 
+ Container uptimewatch-db-1 Creating 
+ Container uptimewatch-db-1 Created 
+ Container uptimewatch-phpmyadmin-1 Creating 
+ Container uptimewatch-api-1 Creating 
+ Container uptimewatch-phpmyadmin-1 Created 
+ Container uptimewatch-api-1 Created 
+ Container uptimewatch-logshipper-1 Creating 
+ Container uptimewatch-logshipper-1 Created 
+ Container uptimewatch-db-1 Starting 
+ Container uptimewatch-db-1 Started 
+ Container uptimewatch-db-1 Waiting 
+ Container uptimewatch-db-1 Waiting 
+ Container uptimewatch-db-1 Healthy 
+ Container uptimewatch-db-1 Healthy 
+ Container uptimewatch-phpmyadmin-1 Starting 
+ Container uptimewatch-api-1 Starting 
+ Container uptimewatch-phpmyadmin-1 Started 
+ Container uptimewatch-api-1 Started 
+ Container uptimewatch-logshipper-1 Starting 
+ Container uptimewatch-logshipper-1 Started 
+ Container uptimewatch-logshipper-1 Waiting 
+ Container uptimewatch-phpmyadmin-1 Waiting 
+ Container uptimewatch-db-1 Waiting 
+ Container uptimewatch-api-1 Waiting 
+ Container uptimewatch-db-1 Healthy 
+ Container uptimewatch-phpmyadmin-1 Healthy 
+ Container uptimewatch-logshipper-1 Healthy 
+ Container uptimewatch-api-1 Healthy 
+$ ctl list
+[
+  {
+    "id": 1,
+    "name": "compose-probe",
+    "url": "http://127.0.0.1:8080/healthz",
+    "interval_sec": 2,
+    "created_at": 1797116880
+  },
+  {
+    "id": 2,
+    "name": "phpmyadmin-via-dns",
+    "url": "http://phpmyadmin/",
+    "interval_sec": 3,
+    "created_at": 1797116880
+  }
+]
+[ OK ] all compose checks passed

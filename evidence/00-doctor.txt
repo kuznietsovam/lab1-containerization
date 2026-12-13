@@ -1,0 +1,9 @@
+
+==> Environment check
+$ docker version --format docker client {{.Client.Version}} / server {{.Server.Version}}
+docker client 29.9.2 / server 29.9.2
+$ docker compose version
+Docker Compose version v5.6.1
+$ /c/Users/student/AppData/Local/Microsoft/WindowsApps/python3 --version
+Python 3.14.6
+[ OK ] tools present

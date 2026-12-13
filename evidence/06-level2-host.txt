@@ -1,0 +1,64 @@
+
+==> LEVEL 2c - host application <-> containerised application
+--- host -> container: the host client talks to the API inside the container (18090)
+$ ctl add host-demo-healthz http://host.docker.internal:9100/healthz 2
+{
+  "id": 1,
+  "name": "host-demo-healthz",
+  "url": "http://host.docker.internal:9100/healthz",
+  "interval_sec": 2,
+  "created_at": 1797116849
+}
+$ ctl add host-demo-flaky http://host.docker.internal:9100/flaky 2
+{
+  "id": 2,
+  "name": "host-demo-flaky",
+  "url": "http://host.docker.internal:9100/flaky",
+  "interval_sec": 2,
+  "created_at": 1797116849
+}
+--- container -> host: the container probes a service that runs on the HOST (host.docker.internal:9100)
+$ ctl summary
+[
+  {
+    "id": 1,
+    "name": "host-demo-healthz",
+    "url": "http://host.docker.internal:9100/healthz",
+    "interval_sec": 2,
+    "created_at": 1797116849,
+    "last_ok": true,
+    "last_status": 200,
+    "last_latency_ms": 42,
+    "last_ts": 1797116856,
+    "checks": 3,
+    "uptime_pct": 100.0
+  },
+  {
+    "id": 2,
+    "name": "host-demo-flaky",
+    "url": "http://host.docker.internal:9100/flaky",
+    "interval_sec": 2,
+    "created_at": 1797116849,
+    "last_ok": false,
+    "last_status": 500,
+    "last_latency_ms": 45,
+    "last_ts": 1797116856,
+    "checks": 3,
+    "uptime_pct": 66.66666666666667
+  }
+]
+--- the application log written inside the container lands in volume uw_logs; read it from the host side
+$ docker run --rm -v uw_logs:/l:ro alpine:3.21 sh -c tail -n 6 /l/uptimewatch.log
+{"time": "2026-12-12T23:07:33Z", "level": "INFO", "msg": "check", "target": "host-demo-flaky", "url": "http://host.docker.internal:9100/flaky", "ok": true, "status": 200, "latency_ms": 3, "error": ""}
+{"time": "2026-12-12T23:07:36Z", "level": "INFO", "msg": "check", "target": "host-demo-healthz", "url": "http://host.docker.internal:9100/healthz", "ok": true, "status": 200, "latency_ms": 42, "error": ""}
+{"time": "2026-12-12T23:07:36Z", "level": "INFO", "msg": "check", "target": "host-demo-flaky", "url": "http://host.docker.internal:9100/flaky", "ok": false, "status": 500, "latency_ms": 45, "error": "500 simulated failure"}
+{"time": "2026-12-12T23:07:39Z", "level": "INFO", "msg": "http", "method": "GET", "path": "/api/summary", "status": 200, "ms": 1, "remote": "172.17.0.1"}
+{"time": "2026-12-12T23:07:39Z", "level": "INFO", "msg": "check", "target": "host-demo-flaky", "url": "http://host.docker.internal:9100/flaky", "ok": true, "status": 200, "latency_ms": 3, "error": ""}
+{"time": "2026-12-12T23:07:39Z", "level": "INFO", "msg": "check", "target": "host-demo-healthz", "url": "http://host.docker.internal:9100/healthz", "ok": true, "status": 200, "latency_ms": 3, "error": ""}
+--- demo-target (host process) request log
+$ tail -n 4 ~/Miroslava/lab1-containerization/.run/demo-target.log
+01:07:36 GET /healthz from 127.0.0.1
+01:07:36 GET /flaky from 127.0.0.1
+01:07:39 GET /healthz from 127.0.0.1
+01:07:39 GET /flaky from 127.0.0.1
+[ OK ] bidirectional host <-> container interaction works, state stored in volumes

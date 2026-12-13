@@ -1,0 +1,8 @@
+
+==> Unit tests (host, pytest)
+$ /c/Users/student/AppData/Local/Microsoft/WindowsApps/python3 -m venv ~/Miroslava/lab1-containerization/.run/venv
+$ ~/Miroslava/lab1-containerization/.run/venv/Scripts/python.exe -m pip install -q --disable-pip-version-check -r requirements-dev.txt
+$ ~/Miroslava/lab1-containerization/.run/venv/Scripts/python.exe -m pytest -q
+.......                                                                  [100%]
+7 passed in 0.80s
+[ OK ] tests passed
